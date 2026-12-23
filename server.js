@@ -11,6 +11,9 @@ const PAGE = fs.readFileSync(path.join(__dirname, 'index.html'));
 const NCHARS = 4;       // 파이터 수 (index.html의 CHARS 길이와 같게)
 const MAX_ROOMS = 200;
 const MAX_SPECS = 8;
+const NTITLES = 8;     // 칭호 개수 (index.html의 TITLES 길이와 같게)
+const NEMO = 6;        // 응원 이모지 개수
+const LOOKKEYS = ['top', 'pants', 'glove', 'accent', 'hair'];
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
@@ -31,6 +34,14 @@ const newCode = () => {
 const clean = (v, max, fallback) =>
   [...String(v ?? '').replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e]/g, '').trim()].slice(0, max).join('') || fallback;
 const int = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d; };
+// 꾸미기: 색은 0~0xffffff 정수만, 칭호는 번호만 받는다
+const cleanLook = (l) => {
+  if (!l || typeof l !== 'object') return null;
+  const o = {};
+  for (const k of LOOKKEYS) { const v = Number(l[k]); if (Number.isInteger(v) && v >= 0 && v <= 0xffffff) o[k] = v; }
+  return Object.keys(o).length ? o : null;
+};
+const cleanTitle = (v) => int(v, -1, NTITLES - 1, -1);
 const out = (msg, ...targets) => {
   const text = JSON.stringify(msg);
   for (const t of targets) if (t && t.readyState === 1) t.send(text);
@@ -41,7 +52,7 @@ const status = (room) => (!room.guest ? 'wait' : room.fight ? 'fight' : 'ready')
 
 // 방 안 사람 모두에게 닉네임·관전자 변화 알림
 const notify = (room) =>
-  out({ t: 'info', nicks: room.nicks, st: status(room), specs: specNames(room) }, ...everyone(room));
+  out({ t: 'info', nicks: room.nicks, st: status(room), specs: specNames(room), looks: room.looks, tts: room.tts }, ...everyone(room));
 
 const roomList = () =>
   [...rooms.values()]
@@ -82,12 +93,12 @@ wss.on('connection', (ws) => {
         const nick = clean(m.nick, 10, '방장');
         room = {
           code, title: clean(m.title, 20, `${nick}의 방`), host: ws, guest: null,
-          specs: new Map(), nicks: [nick, ''], sel: [0, 1], ready: [false, false],
+          specs: new Map(), nicks: [nick, ''], sel: [0, 1], ready: [false, false], looks: [null, null], tts: [-1, -1],
           fight: false, start: null, rd: 1, w: [0, 0], made: Date.now()
         };
         role = 'host';
         rooms.set(code, room);
-        return out({ t: 'room', role, code, title: room.title, nicks: room.nicks }, ws);
+        return out({ t: 'room', role, code, title: room.title, nicks: room.nicks, looks: room.looks, tts: room.tts }, ws);
       }
       const found = (m.t === 'join' || m.t === 'watch') ? rooms.get(String(m.code).toUpperCase()) : null;
       if (m.t === 'join') {
@@ -97,7 +108,7 @@ wss.on('connection', (ws) => {
         role = 'guest';
         room.guest = ws;
         room.nicks[1] = clean(m.nick, 10, '도전자');
-        out({ t: 'room', role, code: room.code, title: room.title, nicks: room.nicks }, ws);
+        out({ t: 'room', role, code: room.code, title: room.title, nicks: room.nicks, looks: room.looks, tts: room.tts }, ws);
         out({ t: 'peer', nick: room.nicks[1] }, room.host);
         return notify(room);
       }
@@ -108,7 +119,7 @@ wss.on('connection', (ws) => {
         role = 'spec';
         room.specs.set(ws, clean(m.nick, 10, '관전자'));
         out({
-          t: 'room', role, code: room.code, title: room.title, nicks: room.nicks,
+          t: 'room', role, code: room.code, title: room.title, nicks: room.nicks, looks: room.looks, tts: room.tts,
           sel: room.sel, ready: room.ready, st: status(room), specs: specNames(room)
         }, ws);
         if (room.fight && room.start) out(room.start, ws); // 진행 중인 경기 화면 맞추기
@@ -130,11 +141,12 @@ wss.on('connection', (ws) => {
       if (m.t === 'sel') {
         room.sel[0] = int(m.c, 0, NCHARS - 1, 0);
         room.ready[0] = !!m.r;
-        return out({ t: 'sel', c: room.sel[0], r: room.ready[0], o: 0 }, ...to);
+        room.looks[0] = cleanLook(m.lk); room.tts[0] = cleanTitle(m.tt);
+        return out({ t: 'sel', c: room.sel[0], r: room.ready[0], o: 0, lk: room.looks[0], tt: room.tts[0] }, ...to);
       }
       if (m.t === 'start') {
         const sel = Array.isArray(m.sel) ? [int(m.sel[0], 0, NCHARS - 1, 0), int(m.sel[1], 0, NCHARS - 1, 1)] : [0, 1];
-        room.fight = true; room.start = { t: 'start', sel }; room.rd = 1; room.w = [0, 0];
+        room.fight = true; room.start = { t: 'start', sel, lk: room.looks, tt: room.tts }; room.rd = 1; room.w = [0, 0];
         out(room.start, ...to);
         return notify(room);
       }
@@ -148,13 +160,20 @@ wss.on('connection', (ws) => {
       if (m.t === 'sel') {
         room.sel[1] = int(m.c, 0, NCHARS - 1, 1);
         room.ready[1] = !!m.r;
-        return out({ t: 'sel', c: room.sel[1], r: room.ready[1], o: 1 }, room.host, ...room.specs.keys());
+        room.looks[1] = cleanLook(m.lk); room.tts[1] = cleanTitle(m.tt);
+        return out({ t: 'sel', c: room.sel[1], r: room.ready[1], o: 1, lk: room.looks[1], tt: room.tts[1] }, room.host, ...room.specs.keys());
       }
       if (m.t === 'k') return out({ t: 'k', a: String(m.a), d: m.d ? 1 : 0 }, room.host);
       if (m.t === 'up') return out({ t: 'up' }, room.host);
       if (m.t === 'qa') return out({ t: 'qa', n: int(m.n, 0, 3, 0) }, room.host);
+    } else if (role === 'spec') {
+      // 관전자는 응원 이모지만 보낼 수 있다 (0.7초에 한 번)
+      if (m.t === 'emo' && now - (ws.lastEmo || 0) >= 700) {
+        ws.lastEmo = now;
+        out({ t: 'emo', e: int(m.e, 0, NEMO - 1, 0), n: room.specs.get(ws) }, room.host, room.guest, ...room.specs.keys());
+      }
     }
-    // 관전자가 보낸 메시지는 모두 무시
+    // 그 밖에 관전자가 보낸 메시지는 무시
   });
 
   ws.on('close', () => {
@@ -167,6 +186,7 @@ wss.on('connection', (ws) => {
     } else if (role === 'guest' && room.guest === ws) {
       room.guest = null;
       room.nicks[1] = '';
+      room.looks[1] = null; room.tts[1] = -1;
       room.ready = [false, false];
       room.fight = false;
       room.start = null;

@@ -15,8 +15,11 @@ const NTITLES = 8;     // 칭호 개수 (index.html의 TITLES 길이와 같게)
 const NEMO = 6;        // 응원 이모지 개수
 const LOOKKEYS = ['top', 'pants', 'glove', 'accent', 'hair'];
 
+const accounts = require('./accounts');
+
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
+  if (url.startsWith('/api/')) return accounts.api(req, res, url);
   if (url === '/healthz') { res.writeHead(200); return res.end('ok'); }
   if (url !== '/' && url !== '/index.html') { res.writeHead(404); return res.end('not found'); }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
@@ -210,4 +213,4 @@ setInterval(() => {
   });
 }, 25000);
 
-server.listen(PORT, '0.0.0.0', () => console.log(`IRON FIST server on ${PORT}`));
+server.listen(PORT, '0.0.0.0', () => console.log(`IRON FIST server on ${PORT} (계정 저장소: ${accounts.storeKind})`));

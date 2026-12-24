@@ -65,6 +65,16 @@ canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 #fxl{position:absolute;inset:0;pointer-events:none;overflow:hidden}
 .dn{position:absolute;left:0;top:0;font:400 30px/1 var(--disp);letter-spacing:.02em;white-space:nowrap;text-shadow:0 3px 0 #000,0 0 12px currentColor;will-change:transform,opacity}
 .dn.big{font-size:46px}.dn.sm{font-size:20px;letter-spacing:.08em}
+#promo{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:min(580px,calc(100% - 32px));z-index:30;display:flex;align-items:stretch;gap:6px}
+#promo a{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:12px;padding:7px 14px;text-decoration:none;color:#fff;background:linear-gradient(100deg,#3a0d12,#14101a);border:1px solid #ff5a4d;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#promo a:hover{filter:brightness(1.2)}
+#promo .ad{font:700 10px var(--body);letter-spacing:.12em;border:1px solid #ff5a4d;color:#ff8a80;padding:2px 5px;flex:none}
+#promo .pt{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
+#promo b{font:400 17px/1.2 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#promo small{font:700 12px var(--body);color:#e6d3d6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#promo .go{font:700 13px var(--body);color:#fff;background:#e0372b;padding:5px 10px;flex:none}
+#promo button{flex:none;font:700 13px var(--body);padding:0 10px;background:rgba(13,11,16,.8)}
+body.hasPromo .screen{padding-top:74px}
 #fxl{z-index:15}
 #emobar{position:absolute;left:50%;transform:translateX(-50%);bottom:34px;display:flex;gap:6px;z-index:20}
 #emobar button{font-size:26px;padding:4px 10px;line-height:1.1;background:rgba(13,11,16,.78);border-radius:999px}
@@ -91,6 +101,9 @@ canvas#gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 #replay b{position:absolute;left:max(24px,env(safe-area-inset-left,0px));bottom:13%;font:400 clamp(26px,4vw,48px)/1 var(--disp);letter-spacing:.14em;color:#fff;text-shadow:0 3px 0 #000;animation:blink 1.1s steps(2) infinite}
 #replay small{position:absolute;right:max(24px,env(safe-area-inset-right,0px));bottom:13.5%;font:700 14px var(--body);color:var(--dim)}
 @keyframes blink{50%{opacity:.35}}
+#acct{background:rgba(13,11,16,.82)}
+#acct>div{width:min(460px,100%);gap:10px}
+#acct .row{margin-top:6px}
 #dress{background:linear-gradient(90deg,rgba(13,11,16,0) 30%,rgba(13,11,16,.92) 52%);justify-content:flex-end}
 #dress>div{margin:auto 0 auto auto;width:min(640px,100%);gap:8px}
 @media (max-width:760px){#dress{background:rgba(13,11,16,.9)}}
@@ -228,12 +241,32 @@ button:hover,button:focus-visible{border-color:var(--ember);background:#2a1710;o
       <button id="btncpu">CPU와 대전</button>
       <button id="btnonline">온라인 대전</button>
       <button id="btndress">파이터 꾸미기</button>
+      <button id="btnacct">로그인 / 가입</button>
       <button id="btnkeys">2P 키 설정</button>
       <button id="btnfs">전체화면</button>
     </div>
     <div class="qmsg" id="profline"></div>
     <div class="keys" data-keys></div>
     <div class="moves" data-moves></div>
+  </div></div>
+
+  <div class="screen" id="acct" hidden><div>
+    <h2>내 계정</h2>
+    <div id="acctout">
+      <div class="qmsg">닉네임과 비밀번호로 계정을 만들면 코인·꾸미기·칭호가 어느 기기에서든 따라와.
+지금까지 이 기기에서 모은 기록은 가입할 때 한 번 가져와.</div>
+      <label class="field">닉네임 (2~10자)<input id="anick" maxlength="10" autocomplete="username" placeholder="예: 강태왕"></label>
+      <label class="field">비밀번호 (4자 이상)<input id="apw" type="password" maxlength="32" autocomplete="current-password" placeholder="잊어버리면 되찾을 수 없어"></label>
+      <div class="row"><button id="alogin">로그인</button><button id="areg">새 계정 만들기</button></div>
+    </div>
+    <div id="acctin" hidden>
+      <div class="qmsg" id="ainfo"></div>
+      <div class="row"><button id="alogout">로그아웃</button></div>
+      <div class="qmsg">로그아웃하면 이 기기에 남은 기록은 지워져. 계정에는 그대로 저장돼 있어.</div>
+    </div>
+    <div class="qmsg" id="amsg" role="status"></div>
+    <div class="qmsg" id="anote"></div>
+    <div class="row"><button id="aback">뒤로 (Esc)</button></div>
   </div></div>
 
   <div class="screen" id="dress" hidden><div>
@@ -316,6 +349,14 @@ button:hover,button:focus-visible{border-color:var(--ember);background:#2a1710;o
   </div></div>
   <div id="fxl"></div>
   <div id="emobar" hidden></div>
+  <div id="promo" hidden>
+    <a href="https://www.youtube.com/@only-MDDY" target="_blank" rel="noopener noreferrer" tabindex="-1">
+      <span class="ad">AD</span>
+      <span class="pt"><b>몽땅이 · YouTube</b><small>마블 라이벌즈 영상이 올라오는 채널</small></span>
+      <span class="go">보러 가기 ▶</span>
+    </a>
+    <button id="promox" type="button" aria-label="광고 닫기" tabindex="-1">✕</button>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -682,16 +723,17 @@ function cleanLook(l){
 const cleanTT=v=>{v=Math.round(Number(v));return Number.isFinite(v)&&v>=-1&&v<TITLES.length?v:-1;};
 const cleanLooks=a=>[0,1].map(i=>cleanLook(a&&a[i]));
 const cleanTts=a=>[0,1].map(i=>cleanTT(a&&a[i]));
-const PROF={coins:0,wins:0,games:0,streak:0,best:0,quiz:0,owned:[],look:{},title:-1};
+const PROF={coins:0,wins:0,games:0,streak:0,best:0,quiz:0,owned:[],look:{},title:-1,acct:'',v:0};
 (function(){try{
   const o=JSON.parse(localStorage.getItem('if-prof')||'null');if(!o||typeof o!=='object')return;
   const n=v=>Number.isFinite(+v)?Math.max(0,Math.min(1e7,Math.floor(+v))):0;
   ['coins','wins','games','streak','best','quiz'].forEach(k=>{PROF[k]=n(o[k]);});
   PROF.owned=Array.isArray(o.owned)?o.owned.filter(v=>Number.isInteger(v)).slice(0,64):[];
   if(o.look&&typeof o.look==='object')for(const k of Object.keys(o.look)){if(CHARS[k]){const l=cleanLook(o.look[k]);if(l)PROF.look[k]=l;}}
-  PROF.title=cleanTT(o.title);
+  PROF.title=cleanTT(o.title);PROF.v=n(o.v);PROF.acct=typeof o.acct==='string'?o.acct.slice(0,10):'';
 }catch(e){}})();
-const saveProf=()=>{try{localStorage.setItem('if-prof',JSON.stringify(PROF));}catch(e){}};
+const saveLocal=()=>{try{localStorage.setItem('if-prof',JSON.stringify(PROF));}catch(e){}};
+const saveProf=()=>{saveLocal();queueSync();};
 const ownTitle=()=>{const t=PROF.title;return TITLES[t]&&TITLES[t][2](PROF)?t:-1;};
 const ownLook=c=>cleanLook(PROF.look[c]);
 const selMsg=(c,r)=>({t:'sel',c,r,lk:ownLook(c),tt:ownTitle()});
@@ -1441,9 +1483,106 @@ function scenery(t){
 }
 
 /* ---------- 화면 ---------- */
-function show(id){['title','select','pause','result','quiz','keys','online','lobby','netmenu','dress'].forEach(s=>$('#'+s).hidden=s!==id);}
-function profLine(){$('#profline').textContent=`내 코인 ${PROF.coins} · 승리 ${PROF.wins} · 최고 연승 ${PROF.best}`;}
-function toTitle(){leaveNet();stopBgm();G.screen='title';$('#hud').hidden=true;show('title');demo();profLine();}
+let promoOff=false;
+function show(id){
+  ['title','select','pause','result','quiz','keys','online','lobby','netmenu','dress','acct'].forEach(s=>$('#'+s).hidden=s!==id);
+  const on=!promoOff&&['title','online','lobby'].includes(id);
+  $('#promo').hidden=!on;document.body.classList.toggle('hasPromo',on);
+}
+$('#promox').onclick=()=>{promoOff=true;$('#promo').hidden=true;document.body.classList.remove('hasPromo');};
+function profLine(){
+  const who=AUTH.token?`☁ ${AUTH.nick}${AUTH.state==='ok'?'':' (저장 대기 중)'}`:'게스트 (이 기기에만 저장)';
+  $('#profline').textContent=`${who} · 내 코인 ${PROF.coins} · 승리 ${PROF.wins} · 최고 연승 ${PROF.best}`;
+  $('#btnacct').textContent=AUTH.token?`☁ ${AUTH.nick}`:'로그인 / 가입';
+}
+function toTitle(){leaveNet();stopBgm();G.screen='title';$('#hud').hidden=true;show('title');demo();profLine();refreshMe();}
+/* ---------- 계정 (서버에 코인·꾸미기 저장) ---------- */
+const AUTH={nick:'',token:'',state:'guest'};
+(function(){try{const a=JSON.parse(localStorage.getItem('if-auth')||'null');if(a&&typeof a.token==='string'&&typeof a.nick==='string'){AUTH.nick=a.nick.slice(0,10);AUTH.token=a.token.slice(0,400);AUTH.state='offline';}}catch(e){}})();
+const saveAuthLocal=()=>{try{if(AUTH.token)localStorage.setItem('if-auth',JSON.stringify({nick:AUTH.nick,token:AUTH.token}));else localStorage.removeItem('if-auth');}catch(e){}};
+async function api(path,body){
+  let r;try{r=await fetch('/api/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store'});}
+  catch(e){throw Object.assign(new Error('서버에 연결하지 못했어.'),{code:'noserver'});}
+  const j=await r.json().catch(()=>null);
+  if(!j||typeof j!=='object')throw Object.assign(new Error('서버에 연결하지 못했어. 계정은 Render에 올린 주소에서만 쓸 수 있어.'),{code:'noserver'});
+  if(!r.ok)throw Object.assign(new Error(j.err||'서버 오류'),{status:r.status,code:j.code,data:j});
+  return j;
+}
+const profPayload=()=>({coins:PROF.coins,wins:PROF.wins,games:PROF.games,streak:PROF.streak,best:PROF.best,quiz:PROF.quiz,owned:PROF.owned,look:PROF.look,title:PROF.title});
+function adoptProf(p,v){
+  for(const k of ['coins','wins','games','streak','best','quiz'])PROF[k]=Math.max(0,Math.floor(+p[k])||0);
+  PROF.owned=(Array.isArray(p.owned)?p.owned:[]).filter(Number.isInteger).slice(0,64);
+  PROF.look={};if(p.look&&typeof p.look==='object')for(const k of Object.keys(p.look))if(CHARS[k]){const l=cleanLook(p.look[k]);if(l)PROF.look[k]=l;}
+  PROF.title=cleanTT(p.title);PROF.v=v|0;
+}
+function refreshUI(){profLine();if(G.screen==='dress')renderDress();if(G.screen==='acct')renderAcct();}
+let syncT=0,syncing=false,dirty=false,lastMe=0;
+function queueSync(){if(!AUTH.token)return;dirty=true;clearTimeout(syncT);syncT=setTimeout(doSync,1200);}
+async function doSync(){
+  syncT=0;if(syncing||!AUTH.token||!dirty)return;
+  syncing=true;dirty=false;let retry=800;
+  try{
+    const j=await api('save',{token:AUTH.token,prof:profPayload(),v:PROF.v});
+    if(dirty)PROF.v=j.v;else adoptProf(j.prof,j.v);   // 저장하는 동안 바뀐 게 있으면 내용은 두고 버전만 맞춘다
+    AUTH.state='ok';saveLocal();
+  }catch(e){
+    if(e.status===409&&e.data){adoptProf(e.data.prof,e.data.v);dirty=false;AUTH.state='ok';saveLocal();$('#amsg').textContent='다른 기기에서 먼저 저장한 내용으로 맞췄어.';}
+    else if(e.status===401){clearAuth(true);$('#amsg').textContent='로그인이 풀렸어. 다시 로그인해 줘.';}
+    else{dirty=true;AUTH.state='offline';retry=20000;}
+  }finally{syncing=false;if(dirty&&AUTH.token&&!syncT)syncT=setTimeout(doSync,retry);refreshUI();}
+}
+async function refreshMe(force){
+  const n=Date.now();if(!AUTH.token||syncing||dirty||G.screen==='game'||(!force&&n-lastMe<30000))return;lastMe=n;
+  try{const j=await api('me',{token:AUTH.token});if(!dirty&&!syncing){adoptProf(j.prof,j.v);AUTH.nick=j.nick;PROF.acct=j.nick;saveLocal();}AUTH.state='ok';}
+  catch(e){if(e.status===401)clearAuth(true);else AUTH.state='offline';}
+  refreshUI();
+}
+function clearAuth(keepLocal){
+  AUTH.token='';AUTH.nick='';AUTH.state='guest';saveAuthLocal();dirty=false;clearTimeout(syncT);syncT=0;
+  if(!keepLocal){Object.assign(PROF,{coins:0,wins:0,games:0,streak:0,best:0,quiz:0,owned:[],look:{},title:-1,acct:'',v:0});saveLocal();}
+  else{PROF.v=0;saveLocal();}
+}
+const amsg=t=>{$('#amsg').textContent=t;};
+function renderAcct(){
+  const on=!!AUTH.token;$('#acctout').hidden=on;$('#acctin').hidden=!on;
+  if(on)$('#ainfo').textContent=`${AUTH.nick}님으로 로그인 중\n코인 ${PROF.coins} · 승리 ${PROF.wins} · 최고 연승 ${PROF.best} · 퀴즈 정답 ${PROF.quiz}\n저장 상태: ${AUTH.state==='ok'?'서버에 저장됨':'서버에 연결 안 됨 (연결되면 자동으로 저장돼)'}`;
+}
+let entry=false;
+async function openAcct(gate){
+  entry=gate===true;if(!entry)audioInit();
+  $('#aback').textContent=entry?'게스트로 시작':'뒤로 (Esc)';
+  G.screen='acct';$('#hud').hidden=true;show('acct');demo();
+  amsg(entry?'로그인하면 코인과 꾸미기가 저장돼. 계정이 없으면 "새 계정 만들기"를 눌러 줘.':'');$('#anote').textContent='';renderAcct();if(!entry)refreshMe(true);
+  if(document.activeElement)document.activeElement.blur();
+  try{
+    const r=await fetch('/api/status',{cache:'no-store'});const j=await r.json();
+    if(j&&j.ok&&j.store!=='upstash'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))$('#anote').textContent='서버 저장소가 임시 상태야. 서버가 다시 시작되면 계정이 사라질 수 있어. (운영자: README의 Upstash 연결 참고)';
+  }catch(e){}
+}
+async function doAuth(kind){
+  if($('#alogin').disabled)return;
+  const nick=$('#anick').value.trim(),pw=$('#apw').value;
+  if(!nick||!pw){amsg('닉네임과 비밀번호를 적어 줘.');return;}
+  $('#alogin').disabled=$('#areg').disabled=true;amsg(kind==='login'?'로그인 중…':'계정 만드는 중…');
+  try{
+    const guest=!PROF.acct&&(PROF.games>0||PROF.coins>0||PROF.owned.length>0||Object.keys(PROF.look).length>0||PROF.title>=0);
+    const local=guest?profPayload():undefined;
+    const j=await api(kind,kind==='login'?{nick,pw,import:local}:{nick,pw,prof:local});
+    AUTH.nick=j.nick;AUTH.token=j.token;AUTH.state='ok';PROF.acct=j.nick;adoptProf(j.prof,j.v);saveAuthLocal();saveLocal();dirty=false;
+    $('#apw').value='';
+    amsg(kind==='login'?`어서 와, ${j.nick}!${guest?' 이 기기에서 모은 기록도 합쳤어.':''}`:`계정을 만들었어!${guest?' 이 기기에서 모은 기록을 가져왔어.':''}`);
+    sfx.gong();
+    if(entry){entry=false;setTimeout(()=>{if(G.screen==='acct')toTitle();},1000);}
+  }catch(e){amsg(e.message||'문제가 생겼어.');}
+  finally{$('#alogin').disabled=$('#areg').disabled=false;refreshUI();}
+}
+$('#btnacct').onclick=()=>openAcct();
+$('#alogin').onclick=()=>doAuth('login');
+$('#areg').onclick=()=>doAuth('register');
+$('#aback').onclick=toTitle;
+$('#alogout').onclick=()=>{if(syncing||dirty){amsg('저장 중이야. 잠깐만 기다렸다가 다시 눌러 줘.');doSync();return;}clearAuth(false);amsg('로그아웃했어.');renderAcct();profLine();};
+$('#acct').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();doAuth('login');}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe();});
 let dtab=0;
 function dressPreview(){G.sel=[dtab,(dtab+1)%CHARS.length];demo();if(G.fighters[1])G.fighters[1].model.root.visible=false;}
 function openDress(){audioInit();G.screen='dress';$('#hud').hidden=true;show('dress');$('#dmsg').textContent='색을 누르면 바로 입어 볼 수 있어. 잠긴 색은 코인으로 살 수 있어.';dressPreview();renderDress();if(document.activeElement)document.activeElement.blur();}
@@ -1567,7 +1706,7 @@ addEventListener('keydown',e=>{
   if(e.repeat)return;
   if(e.code==='KeyM'){muted=!muted;return;}
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();
-    if(G.screen==='online'||G.screen==='select'||G.screen==='dress')toTitle();
+    if(G.screen==='online'||G.screen==='select'||G.screen==='dress'||G.screen==='acct')toTitle();
     else if(G.screen==='lobby')openOnline('방에서 나왔어.');
     else if(G.screen==='result'){if(!NET.on)toTitle();}
     else if(NET.on)$('#netmenu').hidden=!$('#netmenu').hidden;
@@ -1575,7 +1714,7 @@ addEventListener('keydown',e=>{
   if(G.screen==='result'&&(e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();if(!remote())startMatch();return;}
   if(G.rp&&!remote()&&e.code==='Enter'){G.skipRp=true;e.preventDefault();return;}
   if(NET.role==='spec'&&['game','quiz','result'].includes(G.screen)){const mm=/^(?:Digit|Numpad)([1-6])$/.exec(e.code);if(mm){sendEmo(+mm[1]-1);return;}}
-  if(G.screen==='online'||G.screen==='lobby'||G.screen==='dress')return;
+  if(G.screen==='online'||G.screen==='lobby'||G.screen==='dress'||G.screen==='acct')return;
   if(G.screen==='select'){audioInit();selectKey(e.code);return;}
   if(G.screen==='quiz'){quizKey(e.code);return;}
   held[e.code]=true;hits[e.code]=true;
@@ -1617,6 +1756,7 @@ function setBusy(b){NET.busy=b;$('#btncreate').disabled=$('#btnjoin').disabled=b
 function openOnline(msg){
   leaveNet();stopBgm();G.screen='online';$('#hud').hidden=true;announce('');show('online');demo();
   $('#omsg').textContent=msg||'';$('#btnrefresh').disabled=false;
+  if(AUTH.token&&!$('#nick').value)$('#nick').value=AUTH.nick;
   if(!$('#nick').value){try{$('#nick').value=localStorage.getItem('if-nick')||'';}catch(e){}}
   browse();
 }
@@ -1833,7 +1973,7 @@ function loop(now){
     if(G.screen==='game'){
       if(G.slow>0){G.slow--;if(++koSkip%3)continue;}
       step();G.fighters.forEach(animate);
-    }else if(['title','select','online','lobby','dress'].includes(G.screen)){G.frame++;if(G.screen==='dress'&&G.fighters[0])G.fighters[0].ang=Math.sin(G.frame*.02)*.85+.15;G.fighters.forEach(animate);hits={};}
+    }else if(['title','select','online','lobby','dress','acct'].includes(G.screen)){G.frame++;if(G.screen==='dress'&&G.fighters[0])G.fighters[0].ang=Math.sin(G.frame*.02)*.85+.15;G.fighters.forEach(animate);hits={};}
     else if(G.screen==='quiz'){G.frame++;G.fighters.forEach(animate);updateSparks();quizStep();hits={};}
     else if(G.screen==='result'){G.frame++;G.fighters.forEach(animate);updateSparks();}
     else hits={};
@@ -1848,8 +1988,10 @@ function loop(now){
 }
 renderKeyHelp();demo();updateCamera(true);
 requestAnimationFrame(loop);
-profLine();
-window.__if={G,PROF,REC,NET,openDress,step:n=>{for(let i=0;i<(n||1);i++){if(G.screen==='quiz')quizStep();else step();G.fighters.forEach(animate);}}};
+show('title');profLine();
+if(!AUTH.token)openAcct(true);
+else refreshMe(true).then(()=>{if(!AUTH.token&&G.screen==='title')openAcct(true);});
+window.__if={G,PROF,AUTH,saveProf,doSync,REC,NET,openDress,step:n=>{for(let i=0;i<(n||1);i++){if(G.screen==='quiz')quizStep();else step();G.fighters.forEach(animate);}}};
 })();
 </script>
 </body>

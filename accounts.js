@@ -7,7 +7,7 @@ const path = require('path');
 const { promisify } = require('util');
 const scrypt = promisify(crypto.scrypt);
 
-const NCHARS = 4;
+const NCHARS = 5;
 const NTITLES = 8;
 const LOOKKEYS = ['top', 'pants', 'glove', 'accent', 'hair'];
 const PRICE = new Map([
@@ -15,6 +15,8 @@ const PRICE = new Map([
   [0xffd23f, 80], [0xc8d0dc, 80], [0x7a0f1f, 80], [0x14214d, 80],
   [0xb6ff3d, 150], [0x39f0ff, 150], [0xff2bd6, 150]
 ]);
+// 스킨: id = 0x1000000 + 파이터*4 + (1~3), 가격 180 / 320 / 520 (index.html의 SKINS와 같게)
+for (let c = 0; c < NCHARS; c++) [180, 320, 520].forEach((p, i) => PRICE.set(0x1000000 + c * 4 + i + 1, p));
 const TOKEN_DAYS = 60;
 
 // ---------------- 저장소 ----------------
@@ -83,6 +85,7 @@ function cleanLook(l) {
   if (!l || typeof l !== 'object') return null;
   const o = {};
   for (const k of LOOKKEYS) { const v = Number(l[k]); if (Number.isInteger(v) && v >= 0 && v <= 0xffffff) o[k] = v; }
+  const sk = Number(l.sk); if (Number.isInteger(sk) && sk >= 1 && sk <= 3) o.sk = sk;
   return Object.keys(o).length ? o : null;
 }
 const blank = () => ({ coins: 0, wins: 0, games: 0, streak: 0, best: 0, quiz: 0, owned: [], look: {}, title: -1 });

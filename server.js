@@ -8,7 +8,7 @@ const { WebSocketServer } = require('ws');
 
 const PORT = process.env.PORT || 3000;
 const PAGE = fs.readFileSync(path.join(__dirname, 'index.html'));
-const NCHARS = 4;       // 파이터 수 (index.html의 CHARS 길이와 같게)
+const NCHARS = 5;       // 파이터 수 (index.html의 CHARS 길이와 같게)
 const MAX_ROOMS = 200;
 const MAX_SPECS = 8;
 const NTITLES = 8;     // 칭호 개수 (index.html의 TITLES 길이와 같게)
@@ -16,6 +16,16 @@ const NEMO = 6;        // 응원 이모지 개수
 const LOOKKEYS = ['top', 'pants', 'glove', 'accent', 'hair'];
 
 const accounts = require('./accounts');
+const PZ = require('./plaza-core');
+
+// ---- 광장: 채널 4개, 채널마다 최대 12명 ----
+const PCH = Array.from({ length: 4 }, (_, i) => {
+  const socks = new Map();
+  const core = PZ.createPlaza((id, msg) => { const w = socks.get(id); if (w && w.readyState === 1) w.send(JSON.stringify(msg)); });
+  return { name: `광장 ${i + 1}`, socks, core, next: 1 };
+});
+setInterval(() => { const now = Date.now(); for (const c of PCH) if (c.core.size()) c.core.tick(now); }, PZ.TICK);
+const plazaList = () => PCH.map((c) => ({ n: c.name, c: c.core.size(), m: PZ.CAP }));
 
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
@@ -42,6 +52,7 @@ const cleanLook = (l) => {
   if (!l || typeof l !== 'object') return null;
   const o = {};
   for (const k of LOOKKEYS) { const v = Number(l[k]); if (Number.isInteger(v) && v >= 0 && v <= 0xffffff) o[k] = v; }
+  const sk = Number(l.sk); if (Number.isInteger(sk) && sk >= 1 && sk <= 3) o.sk = sk;
   return Object.keys(o).length ? o : null;
 };
 const cleanTitle = (v) => int(v, -1, NTITLES - 1, -1);
@@ -69,7 +80,7 @@ const roomList = () =>
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 32 * 1024 });
 
 wss.on('connection', (ws) => {
-  let room = null, role = '', count = 0, windowStart = Date.now(), badTries = 0;
+  let room = null, pz = null, role = '', count = 0, windowStart = Date.now(), badTries = 0;
   ws.alive = true;
   ws.on('pong', () => { ws.alive = true; });
   ws.on('error', () => {});
@@ -86,6 +97,27 @@ wss.on('connection', (ws) => {
     let m;
     try { m = JSON.parse(data); } catch { return; }
     if (!m || typeof m.t !== 'string') return;
+
+    // ---- 광장 메시지 (방 메시지보다 먼저 처리) ----
+    if (m.t.charCodeAt(0) === 112 /* 'p' */ && m.t.length <= 5) {
+      if (m.t === 'plist') return out({ t: 'pls', ch: plazaList() }, ws);
+      if (m.t === 'pjoin') {
+        if (room || pz) return;
+        const c = PCH[int(m.ch, 0, PCH.length - 1, 0)];
+        const id = c.next++;
+        const lk = cleanLook(m.lk);
+        c.socks.set(id, ws);
+        if (!c.core.join(id, { nick: clean(m.nick, 10, '손님'), ci: int(m.c, 0, NCHARS - 1, 0), lk, tt: cleanTitle(m.tt) })) {
+          c.socks.delete(id);
+          return out({ t: 'err', msg: '그 광장은 꽉 찼어. 다른 채널로 가 봐!' }, ws);
+        }
+        pz = { c, id };
+        return;
+      }
+      if (!pz) return;
+      if (m.t === 'plv') { pz.c.core.leave(pz.id); pz.c.socks.delete(pz.id); pz = null; return; }
+      return pz.c.core.msg(pz.id, m);
+    }
 
     // ---- 아직 방에 없는 연결: 목록 보기, 방 만들기, 참가, 관전 ----
     if (!room) {
@@ -180,6 +212,7 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
+    if (pz) { pz.c.core.leave(pz.id); pz.c.socks.delete(pz.id); pz = null; }
     if (!room) return;
     if (role === 'host') {
       rooms.delete(room.code);

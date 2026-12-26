@@ -4,7 +4,7 @@
    send(id, 메시지) 로 각 참가자에게 이벤트를 보낸다. 시간은 tick(now)의 now(ms)만 쓴다. */
 (function (g) {
   const R = 24, TICK = 50, CAP = 12, NCHARS = 5;
-  const ST = { hp: [100, 94, 112, 98, 88], pow: [1, 1, 1.06, .96, .88], cd: [1, .92, 1.1, .95, .72] };
+  const ST = { hp: [100, 94, 112, 98, 96], pow: [1, 1, 1.06, .96, .95], cd: [1, .92, 1.1, .95, .72] };
   const ULT = { hit: [340, 300, 500, 270, 240], rng: [5, 5.6, 6.4, 5.2, 5], dmg: 36 };
   const ATK = {
     lp: { dmg: 6, hit: 150, cd: 280, rng: 2.1, arc: .95, kb: .5, stun: 240 },
@@ -74,7 +74,6 @@
         return;
       }
       const A = ATK[k]; if (!A) return;
-      if (p.ci === 4 && Math.random() < .12) { p.stallUntil = T + 650; emit({ t: 'pst', id: p.id }); return; } /* 허승유: 가끔 멈칫 */
       const cd = ST.cd[p.ci];
       p.atk = k; p.hitAt = T + A.hit * cd; p.atkUntil = T + A.cd * cd;
       emit({ t: 'pa', id: p.id, k, a: r2(p.a) });

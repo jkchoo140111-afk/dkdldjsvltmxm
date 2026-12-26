@@ -104,6 +104,14 @@ body.hasPromo .screen{padding-top:74px}
 #acct{background:rgba(13,11,16,.82)}
 #acct>div{width:min(460px,100%);gap:10px}
 #acct .row{margin-top:6px}
+[hidden]{display:none!important}
+#atabs button{font-size:17px;padding:6px 18px}#atabs button.on{border-color:var(--gold);background:#3a2a10}
+#aform,#acctin,#arec{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.pwrow{display:flex;gap:6px}.pwrow input{flex:1}.pwrow button{padding:0 12px;font-size:16px}
+.linkbtn{background:none;border:0;color:var(--dim);font:700 13px var(--body);text-decoration:underline;cursor:pointer;padding:4px}
+.linkbtn:hover{color:var(--fg);background:none}
+button.danger{border-color:#a33;color:#ff8d8d}button.danger.armed{background:#5a1414}
+#areccode{font:400 clamp(24px,6vw,34px) var(--disp);letter-spacing:.1em;color:var(--gold);background:rgba(0,0,0,.55);border:2px dashed var(--gold);padding:10px 16px;user-select:all}
 #dress,#shop{background:linear-gradient(90deg,rgba(13,11,16,0) 30%,rgba(13,11,16,.92) 52%);justify-content:flex-end}
 #dress>div,#shop>div{margin:auto 0 auto auto;width:min(640px,100%);gap:8px}
 @media (max-width:760px){#dress,#shop{background:rgba(13,11,16,.9)}}
@@ -307,17 +315,28 @@ button:hover,button:focus-visible{border-color:var(--ember);background:#2a1710;o
   </div></div>
 
   <div class="screen" id="acct" hidden><div>
-    <h2>내 계정</h2>
-    <div id="acctout">
-      <div class="qmsg">닉네임과 비밀번호로 계정을 만들면 코인·꾸미기·칭호가 어느 기기에서든 따라와.
-지금까지 이 기기에서 모은 기록은 가입할 때 한 번 가져와.</div>
-      <label class="field">닉네임 (2~10자)<input id="anick" maxlength="10" autocomplete="username" placeholder="예: 강태왕"></label>
-      <label class="field">비밀번호 (4자 이상)<input id="apw" type="password" maxlength="32" autocomplete="current-password" placeholder="잊어버리면 되찾을 수 없어"></label>
-      <div class="row"><button id="alogin">로그인</button><button id="areg">새 계정 만들기</button></div>
+    <h2 id="atitle">로그인</h2>
+    <div id="atabs" class="row"><button data-m="login" class="on">로그인</button><button data-m="reg">가입하기</button></div>
+    <div id="aform">
+      <div class="qmsg" id="ahelp"></div>
+      <label class="field" id="f-nick"><span>닉네임</span><input id="anick" maxlength="10" autocomplete="username" placeholder="2~10자"></label>
+      <label class="field" id="f-code" hidden><span>복구 코드</span><input id="acode" maxlength="14" autocomplete="off" placeholder="XXXX-XXXX-XXXX" spellcheck="false"></label>
+      <label class="field" id="f-pw"><span id="lpw">비밀번호</span><span class="pwrow"><input id="apw" type="password" maxlength="32" autocomplete="current-password"><button type="button" id="aeye" aria-label="비밀번호 보이기" title="비밀번호 보이기">👁</button></span></label>
+      <label class="field" id="f-npw" hidden><span id="lnpw">새 비밀번호</span><input id="anpw" type="password" maxlength="32" autocomplete="new-password"></label>
+      <label class="field" id="f-pw2" hidden><span id="lpw2">비밀번호 한 번 더</span><input id="apw2" type="password" maxlength="32" autocomplete="new-password"></label>
+      <div class="row"><button id="asubmit">로그인</button><button id="acancel" hidden>취소</button></div>
+      <button id="aforgot" class="linkbtn">비밀번호를 잊어버렸어</button>
+    </div>
+    <div id="arec" hidden>
+      <div class="qmsg">⚠ 이게 복구 코드야. 비밀번호를 잊어버렸을 때 이 코드가 있어야 계정을 되찾을 수 있어.
+지금 아니면 다시 볼 수 없으니까 꼭 적어 두거나 복사해 둬! (코드를 쓰면 새 코드가 나와)</div>
+      <div id="areccode"></div>
+      <div class="row"><button id="areccopy">복사</button><button id="arecok">적어 뒀어 (확인)</button></div>
     </div>
     <div id="acctin" hidden>
       <div class="qmsg" id="ainfo"></div>
-      <div class="row"><button id="alogout">로그아웃</button></div>
+      <div class="row"><button data-m="chpw">비밀번호 바꾸기</button><button data-m="newrec">복구 코드 만들기</button></div>
+      <div class="row"><button id="alogout">로그아웃</button><button id="alogoutall">모든 기기에서 로그아웃</button><button data-m="del" class="danger">계정 삭제</button></div>
       <div class="qmsg">로그아웃하면 이 기기에 남은 기록은 지워져. 계정에는 그대로 저장돼 있어.</div>
     </div>
     <div class="qmsg" id="amsg" role="status"></div>
@@ -456,7 +475,7 @@ button:hover,button:focus-visible{border-color:var(--ember);background:#2a1710;o
    send(id, 메시지) 로 각 참가자에게 이벤트를 보낸다. 시간은 tick(now)의 now(ms)만 쓴다. */
 (function (g) {
   const R = 24, TICK = 50, CAP = 12, NCHARS = 5;
-  const ST = { hp: [100, 94, 112, 98, 88], pow: [1, 1, 1.06, .96, .88], cd: [1, .92, 1.1, .95, .72] };
+  const ST = { hp: [100, 94, 112, 98, 96], pow: [1, 1, 1.06, .96, .95], cd: [1, .92, 1.1, .95, .72] };
   const ULT = { hit: [340, 300, 500, 270, 240], rng: [5, 5.6, 6.4, 5.2, 5], dmg: 36 };
   const ATK = {
     lp: { dmg: 6, hit: 150, cd: 280, rng: 2.1, arc: .95, kb: .5, stun: 240 },
@@ -526,7 +545,6 @@ button:hover,button:focus-visible{border-color:var(--ember);background:#2a1710;o
         return;
       }
       const A = ATK[k]; if (!A) return;
-      if (p.ci === 4 && Math.random() < .12) { p.stallUntil = T + 650; emit({ t: 'pst', id: p.id }); return; } /* 허승유: 가끔 멈칫 */
       const cd = ST.cd[p.ci];
       p.atk = k; p.hitAt = T + A.hit * cd; p.atkUntil = T + A.cd * cd;
       emit({ t: 'pa', id: p.id, k, a: r2(p.a) });
@@ -660,7 +678,7 @@ const moveHTML=`<b>가드</b> 뒤 방향키를 누르면 상단·중단 방어, 
 <b>잡기</b> 왼손+왼발 (앉으면 피함) &nbsp; <b>레이지 아츠</b> 체력 30% 이하에서 왼손+오른손<br>
 <b>라운드 퀴즈</b> 위/아래로 답 고르고 왼손 키로 제출 · 맞히면 다음 라운드 공격력 +20%<br>
 <b>반복 주의</b> 같은 기술을 계속 쓰면 데미지가 줄고 빈틈이 커짐 · 막힌 발차기는 바로 반격 가능<br>
-<b>필살기</b> 강태 화염 돌진권(가드) · 서린 질풍 파동(횡이동·점프로 회피) · 백호 지진 강타(점프 회피·앉아 가드) · 제로 번개 회전각(가드) · 허승유 질주 연타(5연타, 가드)`;
+<b>필살기</b> 강태 화염 돌진권(가드) · 서린 질풍 파동(횡이동·점프로 회피) · 백호 지진 강타(점프 회피·앉아 가드) · 제로 번개 회전각(가드) · 허승승 질주 연타(5연타, 가드)`;
 $$('[data-moves]').forEach(e=>e.innerHTML=moveHTML);
 
 /* ---------- 캐릭터 ---------- */
@@ -669,7 +687,7 @@ const CHARS=[
  {name:'서린',desc:'기술이 빠르게 나감',spName:'질풍 파동',speed:1.18,power:1.02,w:.86,h:.97,armR:0.99,legR:1,haste:2,skin:0xeab894,hair:0x2a1c2e,style:'tail',top:0xe9efe9,pants:0x1f5c55,accent:0x39d5b4,glove:0x14393a,tails:true},
  {name:'백호',desc:'느리지만 팔다리가 김',spName:'지진 강타',speed:.88,power:1.01,w:1.28,h:1.06,armR:1.04,legR:1.02,haste:0,skin:0xb97c58,hair:0xe8e8ee,style:'mohawk',top:0x2b2f3a,pants:0x5a5f6b,accent:0x4aa8ff,glove:0x1c1f27,bare:true},
  {name:'제로',desc:'발차기가 길게 닿음',spName:'번개 회전각',speed:1.02,power:0.95,w:.95,h:1.04,armR:1.02,legR:1.09,leg:1.07,haste:0,skin:0xe2ab86,hair:0xff7a1a,style:'spike',top:0x23252d,pants:0x2d3140,accent:0xc6ff3d,glove:0x6c7a2a,tails:true},
- {name:'허승유',desc:'공속 빠름 · 가끔 멈칫',spName:'질주 연타',speed:1.2,power:.93,w:.78,h:1.03,hp:166,armR:.98,legR:.98,haste:4,rec:3,stutter:.08,skin:0x4a2e22,hair:0x14100e,top:0xb7e04a,pants:0x20242c,accent:0xff8a1f,glove:0x23232a}
+ {name:'허승승',desc:'공속 빠름 · 날쌘 슬림형',spName:'질주 연타',speed:1.2,power:.97,w:.78,h:1.03,hp:174,armR:.98,legR:.98,haste:4,rec:3,skin:0x4a2e22,hair:0x14100e,top:0xb7e04a,pants:0x20242c,accent:0xff8a1f,glove:0x23232a}
 ];
 
 /* ---------- 기술: s 발동, a 지속, r 후딜 (60프레임 = 1초) ---------- */
@@ -1095,8 +1113,6 @@ function startMove(f,key){
   f.state='attack';f.t=0;f.key=key;f.didHit=false;
   f.move=base.special?base:{...base,s:base.s-f.c.haste,r:Math.max(6,base.r+f.stale*2-(f.c.rec||0))};
   f.hitN=0;
-  /* 허승유: 가끔 아주 잠깐 멈칫 (기술이 늦게 나감) */
-  if(f.c.stutter&&!base.special&&key!=='throw'&&Math.random()<f.c.stutter){f.move.s+=22;floatText(f.x,2.15,f.z,'멈칫…',0xc9b6ff,'sm');}
   if(key==='rage'){announce('RAGE ART',50);sfx.rage();G.freeze=24;}
   if(f.move.special){f.sp=0;showCutin(f);sfx.rage();G.freeze=30;spark(f.x,1.2,f.z,f.c.accent,30);}
 }
@@ -1812,7 +1828,7 @@ function profLine(){
 }
 function toTitle(){leaveNet();stopBgm();G.screen='title';$('#hud').hidden=true;show('title');demo();profLine();refreshMe();}
 /* ---------- 계정 (서버에 코인·꾸미기 저장) ---------- */
-const AUTH={nick:'',token:'',state:'guest'};
+const AUTH={nick:'',token:'',state:'guest',rec:false};
 (function(){try{const a=JSON.parse(localStorage.getItem('if-auth')||'null');if(a&&typeof a.token==='string'&&typeof a.nick==='string'){AUTH.nick=a.nick.slice(0,10);AUTH.token=a.token.slice(0,400);AUTH.state='offline';}}catch(e){}})();
 const saveAuthLocal=()=>{try{if(AUTH.token)localStorage.setItem('if-auth',JSON.stringify({nick:AUTH.nick,token:AUTH.token}));else localStorage.removeItem('if-auth');}catch(e){}};
 async function api(path,body){
@@ -1848,55 +1864,145 @@ async function doSync(){
 }
 async function refreshMe(force){
   const n=Date.now();if(!AUTH.token||syncing||dirty||G.screen==='game'||(!force&&n-lastMe<30000))return;lastMe=n;
-  try{const j=await api('me',{token:AUTH.token});if(!dirty&&!syncing){adoptProf(j.prof,j.v);AUTH.nick=j.nick;PROF.acct=j.nick;saveLocal();}AUTH.state='ok';}
+  try{const j=await api('me',{token:AUTH.token});if(!dirty&&!syncing){adoptProf(j.prof,j.v);AUTH.nick=j.nick;AUTH.rec=!!j.hasRec;PROF.acct=j.nick;saveLocal();}AUTH.state='ok';}
   catch(e){if(e.status===401)clearAuth(true);else AUTH.state='offline';}
   refreshUI();
 }
 function clearAuth(keepLocal){
-  AUTH.token='';AUTH.nick='';AUTH.state='guest';saveAuthLocal();dirty=false;clearTimeout(syncT);syncT=0;
+  AUTH.token='';AUTH.nick='';AUTH.rec=false;AUTH.state='guest';saveAuthLocal();dirty=false;clearTimeout(syncT);syncT=0;
   if(!keepLocal){Object.assign(PROF,{coins:0,wins:0,games:0,streak:0,best:0,quiz:0,owned:[],look:{},title:-1,acct:'',v:0});saveLocal();}
   else{PROF.v=0;saveLocal();}
 }
 const amsg=t=>{$('#amsg').textContent=t;};
+const AM={
+  login:{title:'로그인',help:'닉네임과 비밀번호로 들어와. 코인·꾸미기·스킨이 계정에 저장돼.',nick:1,pw:'비밀번호',submit:'로그인'},
+  reg:{title:'가입하기',help:'닉네임 2~10자 · 비밀번호 6자 이상.\n가입하면 비밀번호를 잊어버렸을 때 쓸 복구 코드를 줄게.',nick:1,pw:'비밀번호 (6자 이상)',pw2:'비밀번호 한 번 더',submit:'계정 만들기'},
+  forgot:{title:'비밀번호 찾기',help:'가입할 때 받은 복구 코드(XXXX-XXXX-XXXX)로 새 비밀번호를 정할 수 있어.',nick:1,code:1,npw:'새 비밀번호 (6자 이상)',pw2:'새 비밀번호 한 번 더',submit:'비밀번호 바꾸기'},
+  info:{title:'내 계정',help:''},
+  chpw:{title:'비밀번호 바꾸기',help:'바꾸면 다른 기기에서는 자동으로 로그아웃돼.',pw:'현재 비밀번호',npw:'새 비밀번호 (6자 이상)',pw2:'새 비밀번호 한 번 더',submit:'바꾸기'},
+  newrec:{title:'복구 코드 만들기',help:'새 코드를 만들면 예전 코드는 못 써. 지금 비밀번호를 확인할게.',pw:'현재 비밀번호',submit:'코드 만들기'},
+  del:{title:'계정 삭제',help:'코인, 스킨, 기록이 전부 사라지고 되돌릴 수 없어.',pw:'비밀번호',submit:'계정 영구 삭제'}
+};
+let amode='login',armed=false,recShow='';
+const SUB=['chpw','newrec','del'];
+function setMode(m){
+  amode=m;armed=false;const c=AM[m];
+  $('#atitle').textContent=c.title;$('#ahelp').textContent=c.help;$('#ahelp').hidden=!c.help;
+  const on=(id,v)=>{$(id).hidden=!v;};
+  on('#f-nick',c.nick);on('#f-code',c.code);on('#f-pw',c.pw);on('#f-npw',c.npw);on('#f-pw2',c.pw2);
+  if(c.pw)$('#lpw').textContent=c.pw;if(c.npw)$('#lnpw').textContent=c.npw;if(c.pw2)$('#lpw2').textContent=c.pw2;
+  $('#apw').autocomplete=m==='reg'?'new-password':'current-password';
+  $('#asubmit').textContent=c.submit||'';$('#asubmit').classList.toggle('danger',m==='del');$('#asubmit').classList.remove('armed');
+  $('#aforgot').hidden=m!=='login';
+  $('#acancel').hidden=!(m==='forgot'||SUB.includes(m));
+  ['#apw','#anpw','#apw2','#acode'].forEach(v=>{$(v).value='';$(v).type=v==='#acode'?'text':'password';});
+  $('#aeye').title=$('#aeye').ariaLabel='비밀번호 보이기';
+  $$('#atabs button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+  renderAcct();
+}
 function renderAcct(){
-  const on=!!AUTH.token;$('#acctout').hidden=on;$('#acctin').hidden=!on;
-  if(on)$('#ainfo').textContent=`${AUTH.nick}님으로 로그인 중\n코인 ${PROF.coins} · 승리 ${PROF.wins} · 최고 연승 ${PROF.best} · 퀴즈 정답 ${PROF.quiz}\n저장 상태: ${AUTH.state==='ok'?'서버에 저장됨':'서버에 연결 안 됨 (연결되면 자동으로 저장돼)'}`;
+  const on=!!AUTH.token;
+  if(recShow){$('#arec').hidden=false;$('#areccode').textContent=recShow;$('#aform').hidden=true;$('#atabs').hidden=true;$('#acctin').hidden=true;$('#atitle').textContent='복구 코드';return;}
+  $('#arec').hidden=true;
+  if(on&&!SUB.includes(amode)&&amode!=='info'){amode='info';}
+  if(!on&&(amode==='info'||SUB.includes(amode)))amode='login';
+  const c=AM[amode];$('#atitle').textContent=c.title;
+  $('#atabs').hidden=on||!(amode==='login'||amode==='reg');
+  $('#aform').hidden=amode==='info';
+  $('#acctin').hidden=!(on&&amode==='info');
+  if(on&&amode==='info')$('#ainfo').textContent=`${AUTH.nick}님으로 로그인 중\n코인 ${PROF.coins} · 승리 ${PROF.wins} · 최고 연승 ${PROF.best} · 퀴즈 정답 ${PROF.quiz}\n저장 상태: ${AUTH.state==='ok'?'서버에 저장됨':'서버에 연결 안 됨 (연결되면 자동으로 저장돼)'}\n복구 코드: ${AUTH.rec?'만들어 둠':'⚠ 아직 없어! 아래 "복구 코드 만들기"를 눌러 줘'}`;
 }
 let entry=false;
 async function openAcct(gate){
   entry=gate===true;if(!entry)audioInit();
   $('#aback').textContent=entry?'게스트로 시작':'뒤로 (Esc)';
-  G.screen='acct';$('#hud').hidden=true;show('acct');demo();
-  amsg(entry?'로그인하면 코인과 꾸미기가 저장돼. 계정이 없으면 "새 계정 만들기"를 눌러 줘.':'');$('#anote').textContent='';renderAcct();if(!entry)refreshMe(true);
+  G.screen='acct';$('#hud').hidden=true;show('acct');demo();recShow='';
+  setMode(AUTH.token?'info':'login');
+  amsg(entry?'로그인하면 코인과 꾸미기가 저장돼. 계정이 없으면 "가입하기"를 눌러 줘.':'');$('#anote').textContent='';if(!entry)refreshMe(true);
   if(document.activeElement)document.activeElement.blur();
   try{
     const r=await fetch('/api/status',{cache:'no-store'});const j=await r.json();
     if(j&&j.ok&&j.store!=='upstash'&&!/^(localhost|127\.|\[::1\])/.test(location.hostname))$('#anote').textContent='서버 저장소가 임시 상태야. 서버가 다시 시작되면 계정이 사라질 수 있어. (운영자: README의 Upstash 연결 참고)';
   }catch(e){}
 }
-async function doAuth(kind){
-  if($('#alogin').disabled)return;
-  const nick=$('#anick').value.trim(),pw=$('#apw').value;
-  if(!nick||!pw){amsg('닉네임과 비밀번호를 적어 줘.');return;}
-  $('#alogin').disabled=$('#areg').disabled=true;amsg(kind==='login'?'로그인 중…':'계정 만드는 중…');
+function authed(j){AUTH.nick=j.nick;AUTH.token=j.token;AUTH.state='ok';AUTH.rec=!!j.hasRec;PROF.acct=j.nick;adoptProf(j.prof,j.v);saveAuthLocal();saveLocal();dirty=false;}
+const weakPw=(pw,nick)=>{
+  if(pw.length<6)return '비밀번호는 6자 이상으로 해 줘.';
+  if(pw!==pw.trim())return '비밀번호 앞뒤에는 띄어쓰기를 넣을 수 없어.';
+  if(nick&&pw.toLowerCase()===nick.toLowerCase())return '비밀번호가 닉네임이랑 같아. 다른 걸로 해 줘.';
+  return '';
+};
+async function aSubmit(){
+  const btn=$('#asubmit');if(btn.disabled||$('#aform').hidden)return;
+  const m=amode,nick=$('#anick').value.trim(),pw=$('#apw').value,npw=$('#anpw').value,pw2=$('#apw2').value,code=$('#acode').value.trim();
+  let bad='';
+  if(m==='login'){if(!nick||!pw)bad='닉네임과 비밀번호를 적어 줘.';}
+  else if(m==='reg'){
+    if(!nick||!pw)bad='닉네임과 비밀번호를 적어 줘.';
+    else if(nick.length<2)bad='닉네임은 2자 이상으로 해 줘.';
+    else bad=weakPw(pw,nick)||(pw!==pw2?'비밀번호 두 개가 달라. 다시 확인해 줘.':'');
+  }
+  else if(m==='forgot'){
+    if(!nick||!code||!npw)bad='닉네임, 복구 코드, 새 비밀번호를 적어 줘.';
+    else bad=weakPw(npw,nick)||(npw!==pw2?'새 비밀번호 두 개가 달라. 다시 확인해 줘.':'');
+  }
+  else if(m==='chpw'){
+    if(!pw||!npw)bad='현재 비밀번호와 새 비밀번호를 적어 줘.';
+    else bad=weakPw(npw,AUTH.nick)||(npw!==pw2?'새 비밀번호 두 개가 달라. 다시 확인해 줘.':'');
+  }
+  else if(!pw)bad='비밀번호를 적어 줘.';
+  if(bad){amsg(bad);return;}
+  if(m==='del'&&!armed){armed=true;btn.textContent='정말 삭제할까? 한 번 더 누르면 지워져';btn.classList.add('armed');return;}
+  btn.disabled=true;amsg('잠깐만…');
   try{
     const guest=!PROF.acct&&(PROF.games>0||PROF.coins>0||PROF.owned.length>0||Object.keys(PROF.look).length>0||PROF.title>=0);
     const local=guest?profPayload():undefined;
-    const j=await api(kind,kind==='login'?{nick,pw,import:local}:{nick,pw,prof:local});
-    AUTH.nick=j.nick;AUTH.token=j.token;AUTH.state='ok';PROF.acct=j.nick;adoptProf(j.prof,j.v);saveAuthLocal();saveLocal();dirty=false;
-    $('#apw').value='';
-    amsg(kind==='login'?`어서 와, ${j.nick}!${guest?' 이 기기에서 모은 기록도 합쳤어.':''}`:`계정을 만들었어!${guest?' 이 기기에서 모은 기록을 가져왔어.':''}`);
-    sfx.gong();
-    if(entry){entry=false;setTimeout(()=>{if(G.screen==='acct')toTitle();},1000);}
-  }catch(e){amsg(e.message||'문제가 생겼어.');}
-  finally{$('#alogin').disabled=$('#areg').disabled=false;refreshUI();}
+    if(m==='login'){
+      const j=await api('login',{nick,pw,import:local});authed(j);sfx.gong();
+      amsg(`어서 와, ${j.nick}!${guest?' 이 기기에서 모은 기록도 합쳤어.':''}${j.hasRec?'':'\n⚠ 복구 코드가 아직 없어. 내 계정에서 만들어 둬!'}`);
+      setMode('info');
+      if(entry){entry=false;setTimeout(()=>{if(G.screen==='acct'&&!recShow)toTitle();},1200);}
+    }else if(m==='reg'){
+      const j=await api('register',{nick,pw,prof:local});authed(j);sfx.gong();
+      recShow=j.recovery;amsg(`계정을 만들었어!${guest?' 이 기기에서 모은 기록을 가져왔어.':''}`);renderAcct();
+    }else if(m==='forgot'){
+      const j=await api('reset',{nick,code,npw});authed(j);sfx.gong();
+      recShow=j.recovery;amsg('비밀번호를 새로 정했어. 복구 코드도 새로 바뀌었으니 꼭 저장해 줘!');renderAcct();
+    }else if(m==='chpw'){
+      const j=await api('chpw',{token:AUTH.token,pw,npw});AUTH.token=j.token;saveAuthLocal();
+      amsg('비밀번호를 바꿨어. 다른 기기에서는 다시 로그인해야 해.');setMode('info');
+    }else if(m==='newrec'){
+      const j=await api('newrec',{token:AUTH.token,pw});AUTH.rec=true;recShow=j.recovery;amsg('새 복구 코드를 만들었어.');renderAcct();
+    }else if(m==='del'){
+      await api('delete',{token:AUTH.token,pw});clearAuth(false);profLine();amsg('계정을 삭제했어.');setMode('login');
+    }
+  }catch(e){
+    if(e.code==='token'&&AUTH.token){clearAuth(true);amsg('로그인이 풀렸어. 다시 로그인해 줘.');setMode('login');}
+    else{amsg(e.message||'문제가 생겼어.');if(m==='del'){armed=false;btn.textContent=AM.del.submit;btn.classList.remove('armed');}}
+  }
+  finally{btn.disabled=false;refreshUI();}
 }
 $('#btnacct').onclick=()=>openAcct();
-$('#alogin').onclick=()=>doAuth('login');
-$('#areg').onclick=()=>doAuth('register');
-$('#aback').onclick=toTitle;
-$('#alogout').onclick=()=>{if(syncing||dirty){amsg('저장 중이야. 잠깐만 기다렸다가 다시 눌러 줘.');doSync();return;}clearAuth(false);amsg('로그아웃했어.');renderAcct();profLine();};
-$('#acct').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'){e.preventDefault();doAuth('login');}});
+$('#asubmit').onclick=aSubmit;
+$('#acancel').onclick=()=>{amsg('');setMode(AUTH.token?'info':'login');};
+$('#aforgot').onclick=()=>{amsg('');setMode('forgot');};
+$('#atabs').onclick=e=>{const b=e.target.closest('button');if(b){amsg('');setMode(b.dataset.m);}};
+$('#acctin').onclick=e=>{const b=e.target.closest('button[data-m]');if(b){amsg('');setMode(b.dataset.m);}};
+$('#aeye').onclick=()=>{const show=$('#apw').type==='password';['#apw','#anpw','#apw2'].forEach(v=>$(v).type=show?'text':'password');$('#aeye').title=$('#aeye').ariaLabel=show?'비밀번호 숨기기':'비밀번호 보이기';};
+$('#aback').onclick=()=>{if(recShow){amsg('복구 코드를 먼저 저장하고 "적어 뒀어"를 눌러 줘.');return;}toTitle();};
+$('#areccopy').onclick=()=>{
+  const done=()=>amsg('복구 코드를 복사했어. 안전한 곳에 붙여 넣어 둬!');
+  const pick=()=>{const r=document.createRange();r.selectNodeContents($('#areccode'));getSelection().removeAllRanges();getSelection().addRange(r);amsg('코드를 선택했어. Ctrl+C로 복사해 줘.');};
+  if(navigator.clipboard)navigator.clipboard.writeText(recShow).then(done,pick);else pick();
+};
+$('#arecok').onclick=()=>{recShow='';amsg('');setMode('info');if(entry){entry=false;setTimeout(()=>{if(G.screen==='acct')toTitle();},300);}};
+$('#alogout').onclick=()=>{if(syncing||dirty){amsg('저장 중이야. 잠깐만 기다렸다가 다시 눌러 줘.');doSync();return;}clearAuth(false);amsg('로그아웃했어.');setMode('login');profLine();};
+$('#alogoutall').onclick=async()=>{
+  if(syncing||dirty){amsg('저장 중이야. 잠깐만 기다렸다가 다시 눌러 줘.');doSync();return;}
+  try{await api('logoutall',{token:AUTH.token});clearAuth(false);amsg('모든 기기에서 로그아웃했어.');setMode('login');profLine();}
+  catch(e){if(e.code==='token'){clearAuth(true);setMode('login');amsg('로그인이 풀렸어. 다시 로그인해 줘.');}else amsg(e.message||'문제가 생겼어.');}
+};
+$('#acct').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!e.isComposing){e.preventDefault();aSubmit();}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshMe();});
 let dtab=0;
 function dressPreview(){G.sel=[dtab,(dtab+1)%CHARS.length];demo();if(G.fighters[1])G.fighters[1].model.root.visible=false;}
@@ -2073,6 +2179,7 @@ addEventListener('keydown',e=>{
   if(G.screen==='plaza'&&!PZ.menu&&(e.code==='Enter'||e.code==='NumpadEnter')){e.preventDefault();pzChatOpen();return;}
   if(e.code==='KeyM'){muted=!muted;return;}
   if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();
+    if(G.screen==='acct'&&recShow)return;
     if(G.screen==='online'||G.screen==='select'||G.screen==='dress'||G.screen==='shop'||G.screen==='acct')toTitle();
     else if(G.screen==='plazasel'){pzLeaveWs();toTitle();}
     else if(G.screen==='plaza')pzToggleMenu();

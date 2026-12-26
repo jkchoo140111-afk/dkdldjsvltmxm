@@ -39,7 +39,8 @@ function makeStore() {
       kind: 'upstash',
       async get(k) { const v = await cmd(['GET', k]); return v ? JSON.parse(v) : null; },
       async set(k, o) { await cmd(['SET', k, JSON.stringify(o)]); },
-      async setNew(k, o) { return (await cmd(['SET', k, JSON.stringify(o), 'NX'])) === 'OK'; }
+      async setNew(k, o) { return (await cmd(['SET', k, JSON.stringify(o), 'NX'])) === 'OK'; },
+      async del(k) { await cmd(['DEL', k]); }
     };
   }
   const file = process.env.DATA_FILE || path.join(__dirname, 'data', 'accounts.json');
@@ -58,7 +59,8 @@ function makeStore() {
     kind: 'file',
     async get(k) { return data[k] ? JSON.parse(JSON.stringify(data[k])) : null; },
     async set(k, o) { data[k] = JSON.parse(JSON.stringify(o)); if (!timer) timer = setTimeout(flush, 400); },
-    async setNew(k, o) { if (data[k]) return false; await this.set(k, o); return true; }
+    async setNew(k, o) { if (data[k]) return false; await this.set(k, o); return true; },
+    async del(k) { delete data[k]; if (!timer) timer = setTimeout(flush, 400); }
   };
 }
 const store = makeStore();
@@ -76,9 +78,26 @@ const locked = (key, fn) => {
 
 // ---------------- 입력 정리 ----------------
 const normNick = (n) => String(n ?? '').normalize('NFKC').replace(/\s+/g, ' ').trim();
-const okNick = (n) => /^[\p{L}\p{N}_ ]{2,10}$/u.test(n);
+const okNick = (n) => /^[\p{L}\p{N}_ ]{2,10}$/u.test(n) && /[\p{L}\p{N}]/u.test(n);
 const nickKey = (n) => n.toLowerCase();
-const okPw = (p) => typeof p === 'string' && p.length >= 4 && p.length <= 32;
+const BADWORD = /시발|씨발|ㅅㅂ|ㅆㅂ|병신|ㅂㅅ|지랄|좆|개새끼|fuck|shit/i;
+const RESERVED = /admin|운영자|관리자|\bgm\b|system|시스템|아이언\s?피스트|iron\s?fist|owner|moderator|^cpu$|^2p$|^1p$/i;
+function nickProblem(n) {
+  if (!okNick(n)) return '닉네임은 2~10자 (글자, 숫자, 밑줄, 띄어쓰기)로 해 줘.';
+  if (BADWORD.test(n.replace(/[\s_]/g, ''))) return '쓸 수 없는 닉네임이야.';
+  if (RESERVED.test(n)) return '이 닉네임은 쓸 수 없어. 다른 걸로 해 줘.';
+  return '';
+}
+const COMMON_PW = new Set(['123456', '1234567', '12345678', '123456789', '111111', '000000', '123123', '121212', '654321', 'password', 'passw0rd', 'qwerty', 'qwerty123', 'abcdef', 'abc123', 'iloveyou', '비밀번호', 'asdfgh', '1q2w3e4r', 'qwer1234', 'a123456', 'zxcvbn']);
+// 새 비밀번호 규칙 (이미 있는 계정의 로그인에는 적용하지 않는다)
+function pwProblem(pw, nick) {
+  if (typeof pw !== 'string' || !pw) return '비밀번호를 적어 줘.';
+  if (pw.length < 6 || pw.length > 32) return '비밀번호는 6~32자로 해 줘.';
+  if (pw !== pw.trim()) return '비밀번호 앞뒤에는 띄어쓰기를 넣을 수 없어.';
+  if (COMMON_PW.has(pw.toLowerCase()) || /^(.)\1+$/.test(pw)) return '너무 쉬운 비밀번호야. 다른 걸로 해 줘.';
+  if (nick && pw.toLowerCase() === nick.toLowerCase()) return '비밀번호가 닉네임이랑 같아. 다른 걸로 해 줘.';
+  return '';
+}
 const int = (v, lo, hi, d) => { v = Number(v); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : d; };
 
 function cleanLook(l) {
@@ -142,18 +161,29 @@ const ready = (async () => {
 const hashPw = async (pw, salt) => (await scrypt(pw, Buffer.from(salt, 'hex'), 32)).toString('hex');
 const sameHex = (a, b) => { const x = Buffer.from(a, 'hex'), y = Buffer.from(b, 'hex'); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 const mac = (text) => crypto.createHmac('sha256', secret).update(text).digest('base64url');
-const makeToken = (key) => {
-  const body = Buffer.from(key, 'utf8').toString('base64url') + '.' + (Date.now() + TOKEN_DAYS * 864e5);
+// 토큰: 닉네임키.만료.버전.서명  (비밀번호를 바꾸거나 "모든 기기 로그아웃"을 하면 버전이 올라가서 옛 토큰이 전부 무효가 된다)
+const makeToken = (key, tv) => {
+  const body = Buffer.from(key, 'utf8').toString('base64url') + '.' + (Date.now() + TOKEN_DAYS * 864e5) + '.' + (tv | 0);
   return body + '.' + mac(body);
 };
 function readToken(t) {
   const parts = String(t || '').split('.');
-  if (parts.length !== 3) return null;
-  const body = parts[0] + '.' + parts[1];
+  if (parts.length !== 3 && parts.length !== 4) return null; // 3조각은 예전에 만든 토큰
+  const body = parts.slice(0, -1).join('.'), sig = parts[parts.length - 1];
   const good = mac(body);
-  if (parts[2].length !== good.length || !crypto.timingSafeEqual(Buffer.from(parts[2]), Buffer.from(good))) return null;
+  if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return null;
   if (!(Number(parts[1]) > Date.now())) return null;
-  return Buffer.from(parts[0], 'base64url').toString('utf8');
+  return { key: Buffer.from(parts[0], 'base64url').toString('utf8'), tv: parts.length === 4 ? (Number(parts[2]) | 0) : 0 };
+}
+// 복구 코드: 비밀번호를 잊었을 때 쓰는 12글자 (헷갈리는 글자 O/0/I/1 은 뺐다)
+const RALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const normRec = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+async function setRecovery(acc) {
+  const b = crypto.randomBytes(12); let code = '';
+  for (let i = 0; i < 12; i++) code += RALPHA[b[i] % 32];
+  const salt = crypto.randomBytes(16).toString('hex');
+  acc.rec = { salt, hash: await hashPw(code, salt) };
+  return code.match(/.{4}/g).join('-');
 }
 
 // ---------------- 시도 제한 ----------------
@@ -164,8 +194,21 @@ const limited = (id, max, ms) => {
   if (!b || now > b.t) { b = { n: 0, t: now + ms }; buckets.set(id, b); }
   return ++b.n > max;
 };
-setInterval(() => { const now = Date.now(); for (const [k, b] of buckets) if (now > b.t) buckets.delete(k); }, 60000).unref();
-const fails = new Map(); // 닉네임별 로그인 실패
+// 틀린 횟수가 쌓이면 잠깐 잠근다 (id = "범위:닉네임|IP"). 남이 내 계정을 일부러 잠그지 못하게 IP별로 따로 센다.
+const fails = new Map();
+const waitSec = (id) => { const f = fails.get(id); return f && f.until > Date.now() ? Math.ceil((f.until - Date.now()) / 1000) : 0; };
+function noteFail(id, max, lockMs) {
+  const now = Date.now(), f = fails.get(id) || { n: 0, until: 0, exp: 0 };
+  f.n++; f.exp = now + Math.max(lockMs, 600e3) * 2;
+  if (f.n >= max) { f.until = now + lockMs; f.n = 0; }
+  fails.set(id, f);
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, b] of buckets) if (now > b.t) buckets.delete(k);
+  for (const [k, f] of fails) if (now > f.exp && now > f.until) fails.delete(k);
+}, 60000).unref();
+const fmtWait = (s) => (s >= 90 ? Math.ceil(s / 60) + '분' : s + '초');
 
 // ---------------- HTTP ----------------
 const json = (res, code, obj) => {
@@ -179,65 +222,122 @@ const readBody = (req, max = 12 * 1024) => new Promise((resolve, reject) => {
   req.on('error', reject);
 });
 const ipOf = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-const pub = (acc) => ({ nick: acc.nick, prof: acc.prof, v: acc.v });
+const pub = (acc) => ({ nick: acc.nick, prof: acc.prof, v: acc.v, hasRec: !!acc.rec });
+const DUMMY = '00'.repeat(16);
 
 async function api(req, res, url) {
   if (url === '/api/status' && req.method === 'GET') return json(res, 200, { ok: true, store: store.kind });
   if (req.method !== 'POST') return json(res, 405, { err: '잘못된 요청이야.' });
   let m;
   try { m = await readBody(req); } catch { return json(res, 400, { err: '잘못된 요청이야.' }); }
+  if (!m || typeof m !== 'object') return json(res, 400, { err: '잘못된 요청이야.' });
   await ready;
   const ip = ipOf(req);
   try {
     if (url === '/api/register') {
-      if (limited('reg:' + ip, 8, 3600e3)) return json(res, 429, { err: '계정을 너무 많이 만들었어. 나중에 다시 해 줘.' });
       const nick = normNick(m.nick);
-      if (!okNick(nick)) return json(res, 400, { err: '닉네임은 2~10자 (글자, 숫자, 밑줄, 띄어쓰기)로 해 줘.' });
-      if (!okPw(m.pw)) return json(res, 400, { err: '비밀번호는 4~32자로 해 줘.' });
+      const np = nickProblem(nick); if (np) return json(res, 400, { err: np });
+      const pp = pwProblem(m.pw, nick); if (pp) return json(res, 400, { err: pp });
+      if (limited('reg:' + ip, 12, 3600e3)) return json(res, 429, { err: '계정을 너무 많이 만들었어. 나중에 다시 해 줘.' });
       const key = nickKey(nick);
       return await locked('acct:' + key, async () => {
         const salt = crypto.randomBytes(16).toString('hex');
         const prof = m.prof ? clampImport(sanitizeProf(m.prof)) : blank();
-        const acc = { nick, salt, hash: await hashPw(m.pw, salt), prof, v: 1, made: Date.now(), updated: Date.now() };
+        const acc = { nick, salt, hash: await hashPw(m.pw, salt), prof, v: 1, tv: 0, imported: !!m.prof, made: Date.now(), updated: Date.now() };
+        const recovery = await setRecovery(acc);
         if (!(await store.setNew('acct:' + key, acc))) return json(res, 409, { err: '이미 있는 닉네임이야.', code: 'exists' });
-        return json(res, 200, { ok: true, token: makeToken(key), ...pub(acc) });
+        return json(res, 200, { ok: true, token: makeToken(key, 0), recovery, ...pub(acc) });
       });
     }
     if (url === '/api/login') {
       if (limited('login:' + ip, 30, 60e3)) return json(res, 429, { err: '시도가 너무 많아. 잠시 후 다시 해 줘.' });
       const nick = normNick(m.nick), key = nickKey(nick);
-      const f = fails.get(key);
-      if (f && f.until > Date.now()) return json(res, 429, { err: '비밀번호를 여러 번 틀렸어. 1분 뒤에 다시 해 줘.' });
+      const idIp = 'l:' + key + '|' + ip, idAll = 'lg:' + key;
+      const w = Math.max(waitSec(idIp), waitSec(idAll));
+      if (w) return json(res, 429, { err: `비밀번호를 여러 번 틀렸어. ${fmtWait(w)} 뒤에 다시 해 줘.` });
       return await locked('acct:' + key, async () => {
         const pw = typeof m.pw === 'string' ? m.pw.slice(0, 64) : '';
         const acc = okNick(nick) ? await store.get('acct:' + key) : null;
-        const h = await hashPw(pw, acc ? acc.salt : '00'.repeat(16)); // 없는 계정도 같은 시간이 걸리게
+        const h = await hashPw(pw, acc ? acc.salt : DUMMY); // 없는 계정도 같은 시간이 걸리게
         const good = !!acc && sameHex(h, acc.hash);
         if (!good) {
-          const n = (f && f.n || 0) + 1;
-          fails.set(key, { n, until: n >= 5 ? Date.now() + 60e3 : 0 });
-          if (n >= 5) setTimeout(() => fails.delete(key), 120e3).unref();
+          noteFail(idIp, 5, 120e3); noteFail(idAll, 30, 600e3);
           return json(res, 401, { err: '닉네임이나 비밀번호가 맞지 않아.', code: 'bad' });
         }
-        fails.delete(key);
-        if (m.import) { mergeImport(acc, m.import); acc.v++; acc.updated = Date.now(); await store.set('acct:' + key, acc); }
-        return json(res, 200, { ok: true, token: makeToken(key), ...pub(acc) });
+        fails.delete(idIp);
+        if (m.import && !acc.imported) { mergeImport(acc, m.import); acc.imported = true; acc.v++; acc.updated = Date.now(); await store.set('acct:' + key, acc); }
+        return json(res, 200, { ok: true, token: makeToken(key, acc.tv), ...pub(acc) });
       });
     }
-    if (url === '/api/me' || url === '/api/save') {
+    if (url === '/api/reset') { // 비밀번호를 잊었을 때: 닉네임 + 복구 코드로 새 비밀번호 정하기
+      if (limited('reset:' + ip, 20, 3600e3)) return json(res, 429, { err: '시도가 너무 많아. 나중에 다시 해 줘.' });
+      const nick = normNick(m.nick), key = nickKey(nick);
+      const idIp = 'r:' + key + '|' + ip, idAll = 'rg:' + key;
+      const w = Math.max(waitSec(idIp), waitSec(idAll));
+      if (w) return json(res, 429, { err: `복구 코드를 여러 번 틀렸어. ${fmtWait(w)} 뒤에 다시 해 줘.` });
+      const pp = pwProblem(m.npw, nick); if (pp) return json(res, 400, { err: pp });
+      return await locked('acct:' + key, async () => {
+        const acc = okNick(nick) ? await store.get('acct:' + key) : null;
+        const code = normRec(m.code);
+        const h = await hashPw(code, acc && acc.rec ? acc.rec.salt : DUMMY);
+        if (!acc || !acc.rec || code.length !== 12 || !sameHex(h, acc.rec.hash)) {
+          noteFail(idIp, 5, 600e3); noteFail(idAll, 20, 3600e3);
+          return json(res, 401, { err: '닉네임이나 복구 코드가 맞지 않아. (복구 코드를 만들어 두지 않았다면 되찾을 수 없어)', code: 'bad' });
+        }
+        fails.delete(idIp);
+        acc.salt = crypto.randomBytes(16).toString('hex'); acc.hash = await hashPw(m.npw, acc.salt);
+        acc.tv = (acc.tv | 0) + 1; acc.updated = Date.now();
+        const recovery = await setRecovery(acc); // 쓴 코드는 버리고 새로 준다
+        await store.set('acct:' + key, acc);
+        return json(res, 200, { ok: true, token: makeToken(key, acc.tv), recovery, ...pub(acc) });
+      });
+    }
+    if (['/api/me', '/api/save', '/api/chpw', '/api/logoutall', '/api/newrec', '/api/delete'].includes(url)) {
       if (limited('api:' + ip, 120, 60e3)) return json(res, 429, { err: '요청이 너무 많아.' });
-      const key = readToken(m.token);
-      if (!key) return json(res, 401, { err: '로그인이 풀렸어. 다시 로그인해 줘.', code: 'token' });
+      const tk = readToken(m.token);
+      if (!tk) return json(res, 401, { err: '로그인이 풀렸어. 다시 로그인해 줘.', code: 'token' });
+      const key = tk.key;
       return await locked('acct:' + key, async () => {
         const acc = await store.get('acct:' + key);
-        if (!acc) return json(res, 401, { err: '계정을 찾을 수 없어.', code: 'token' });
+        if (!acc || (acc.tv | 0) !== tk.tv) return json(res, 401, { err: '로그인이 풀렸어. 다시 로그인해 줘.', code: 'token' });
         if (url === '/api/me') return json(res, 200, { ok: true, ...pub(acc) });
-        if (int(m.v, 0, 1e9, -1) !== acc.v) return json(res, 409, { err: '다른 기기에서 먼저 저장했어.', code: 'conflict', ...pub(acc) });
-        const mins = (Date.now() - (acc.updated || 0)) / 60000;
-        acc.prof = clampGrowth(sanitizeProf(m.prof), acc.prof, mins);
-        acc.v++; acc.updated = Date.now();
-        await store.set('acct:' + key, acc);
-        return json(res, 200, { ok: true, ...pub(acc) });
+        if (url === '/api/save') {
+          if (int(m.v, 0, 1e9, -1) !== acc.v) return json(res, 409, { err: '다른 기기에서 먼저 저장했어.', code: 'conflict', ...pub(acc) });
+          const mins = (Date.now() - (acc.updated || 0)) / 60000;
+          acc.prof = clampGrowth(sanitizeProf(m.prof), acc.prof, mins);
+          acc.v++; acc.updated = Date.now();
+          await store.set('acct:' + key, acc);
+          return json(res, 200, { ok: true, ...pub(acc) });
+        }
+        if (url === '/api/logoutall') {
+          acc.tv = (acc.tv | 0) + 1; await store.set('acct:' + key, acc);
+          return json(res, 200, { ok: true });
+        }
+        // 여기부터는 현재 비밀번호를 한 번 더 확인하는 위험한 작업
+        const idIp = 'p:' + key + '|' + ip;
+        const w = waitSec(idIp);
+        if (w) return json(res, 429, { err: `비밀번호를 여러 번 틀렸어. ${fmtWait(w)} 뒤에 다시 해 줘.` });
+        const pw = typeof m.pw === 'string' ? m.pw.slice(0, 64) : '';
+        if (!sameHex(await hashPw(pw, acc.salt), acc.hash)) {
+          noteFail(idIp, 5, 300e3);
+          return json(res, 401, { err: '현재 비밀번호가 맞지 않아.', code: 'badpw' });
+        }
+        fails.delete(idIp);
+        if (url === '/api/chpw') {
+          const pp = pwProblem(m.npw, acc.nick); if (pp) return json(res, 400, { err: pp });
+          acc.salt = crypto.randomBytes(16).toString('hex'); acc.hash = await hashPw(m.npw, acc.salt);
+          acc.tv = (acc.tv | 0) + 1; acc.updated = Date.now();
+          await store.set('acct:' + key, acc);
+          return json(res, 200, { ok: true, token: makeToken(key, acc.tv), ...pub(acc) });
+        }
+        if (url === '/api/newrec') {
+          const recovery = await setRecovery(acc); await store.set('acct:' + key, acc);
+          return json(res, 200, { ok: true, recovery, ...pub(acc) });
+        }
+        if (url === '/api/delete') {
+          await store.del('acct:' + key);
+          return json(res, 200, { ok: true });
+        }
       });
     }
     return json(res, 404, { err: 'not found' });

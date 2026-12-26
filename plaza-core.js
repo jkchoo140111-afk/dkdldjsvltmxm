@@ -34,7 +34,7 @@
         id, nick: cleanNick(info.nick), ci, lk: info.lk || null, tt: Math.round(num(info.tt, -1, 99, -1)),
         x, z, a: 0, hp: ST.hp[ci], max: ST.hp[ci], ult: 30, kos: 0, deaths: 0, streak: 0,
         atk: null, hitAt: 0, atkUntil: 0, dodgeUntil: 0, dodgeCd: 0, stunUntil: 0, inv: T + 2000, armor: 0, deadUntil: 0,
-        lastDmg: T, chainBy: 0, chainN: 0, chainT: 0, stallUntil: 0, emoT: 0, lastPm: T, corrT: 0
+        lastDmg: T, chainBy: 0, chainN: 0, chainT: 0, stallUntil: 0, emoT: 0, lastPm: T, corrT: 0, bud: .4, chatT: 0, chatLog: []
       };
       P.set(id, p);
       send(id, { t: 'pw', me: id, players: [...P.values()].map(pub), R });
@@ -45,17 +45,20 @@
 
     const idle = (p) => p.deadUntil <= T && p.stunUntil <= T && p.stallUntil <= T;
 
-    function pm(p, m) {
-      if (!idle(p) || T === p.lastPm) return; /* 틱당 한 번만: 이동 속도 조작 방지 */
+    function pm(p, m, N) {
+      if (!idle(p)) return;
       const x = num(m.x, -R - 3, R + 3, p.x), z = num(m.z, -R - 3, R + 3, p.z);
       p.a = num(m.a, -10, 10, p.a);
-      const dt = Math.max(.02, Math.min(.5, (T - p.lastPm) / 1000)); p.lastPm = T;
-      const lim = (p.dodgeUntil > T ? DASH : SPEED) * 1.4 * dt + .05;
+      /* 이동 속도 검사: 진짜 시계 기준 "이동 예산"을 쓴다. 네트워크가 잠깐 늦어서 메시지가 몰려도 안 튕기고, 오래 보면 최고 속도를 못 넘는다. */
+      const rate = (p.dodgeUntil > T ? DASH : SPEED) * 1.3;
+      const el = Math.max(0, Math.min(.5, (N - p.lastPm) / 1000)); p.lastPm = N;
+      p.bud = Math.min(rate * .6, (p.bud || 0) + rate * el);
       let dx = x - p.x, dz = z - p.z; const d = Math.hypot(dx, dz);
-      if (d > lim) {
-        const k = lim / d; dx *= k; dz *= k;
-        if (T - p.corrT > 300) { p.corrT = T; send(p.id, { t: 'pu', x: r2(p.x + dx), z: r2(p.z + dz) }); }
-      }
+      if (d > p.bud + .02) {
+        const k = p.bud / d; dx *= k; dz *= k;
+        if (d - p.bud > .7 && N - p.corrT > 400) { p.corrT = N; send(p.id, { t: 'pu', x: r2(p.x + dx), z: r2(p.z + dz) }); }
+        p.bud = 0;
+      } else p.bud -= d;
       p.x += dx; p.z += dz;
       const r = Math.hypot(p.x, p.z); if (r > R) { p.x *= R / r; p.z *= R / r; }
     }
@@ -71,7 +74,7 @@
         return;
       }
       const A = ATK[k]; if (!A) return;
-      if (p.ci === 4 && Math.random() < .12) { p.stallUntil = T + 650; emit({ t: 'pst', id: p.id }); return; } /* 허승라이더: 가끔 멈칫 */
+      if (p.ci === 4 && Math.random() < .12) { p.stallUntil = T + 650; emit({ t: 'pst', id: p.id }); return; } /* 허승유: 가끔 멈칫 */
       const cd = ST.cd[p.ci];
       p.atk = k; p.hitAt = T + A.hit * cd; p.atkUntil = T + A.cd * cd;
       emit({ t: 'pa', id: p.id, k, a: r2(p.a) });
@@ -86,9 +89,21 @@
       if (e < 0 || T - p.emoT < 900) return;
       p.emoT = T; emit({ t: 'pe', id: p.id, e });
     }
-    function msg(id, m) {
+    const BAD = /시발|씨발|ㅅㅂ|ㅆㅂ|병신|ㅂㅅ|지랄|좆|개새끼|fuck|shit/gi;
+    function pc(p, m, N) {
+      let s = typeof m.s === 'string' ? m.s : '';
+      s = s.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 40);
+      if (!s) return;
+      /* 도배 막기: 0.8초에 한 번, 10초에 6개까지 */
+      p.chatLog = (p.chatLog || []).filter((t) => N - t < 10000);
+      if (N - (p.chatT || 0) < 800 || p.chatLog.length >= 6) return;
+      p.chatT = N; p.chatLog.push(N);
+      emit({ t: 'pch', id: p.id, s: s.replace(BAD, '♡') });
+    }
+    function msg(id, m, now) {
       const p = P.get(id); if (!p || !m || typeof m !== 'object') return;
-      if (m.t === 'pm') pm(p, m); else if (m.t === 'pa') pa(p, m); else if (m.t === 'pd') pd(p, m); else if (m.t === 'pe') pe(p, m);
+      const N = Number.isFinite(now) ? now : T;
+      if (m.t === 'pc') pc(p, m, N); else if (m.t === 'pm') pm(p, m, N); else if (m.t === 'pa') pa(p, m); else if (m.t === 'pd') pd(p, m); else if (m.t === 'pe') pe(p, m);
     }
 
     function hurt(a, v, dmg, kb, stun, nx, nz, isUlt) {
@@ -168,3 +183,4 @@
   const API = { createPlaza, R, TICK, CAP, NCHARS, ST, ULT, ATK };
   if (typeof module === 'object' && module.exports) module.exports = API; else g.PZCORE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
+

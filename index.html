@@ -899,7 +899,7 @@ function buildModel(c){
   sph(.06,M.skin,head,0,.015,.055).scale.set(1.2,.8,1);
   const eyes=[],brows=[];
   [-.042,.042].forEach(x=>{eyes.push(sph(.014,M.eye,head,x,.095,.115));const br=mesh(new THREE.BoxGeometry(.055,.012,.02),M.hair,head,x,.128,.115);br.rotation.z=x>0?.2:-.2;brows.push([br,x>0?.2:-.2]);});
-  M.mouth=std(0x3a0d10,.5);const mouth=mesh(new THREE.BoxGeometry(.05,.011,.012),M.mouth,head,0,-.034,.074);mouth.castShadow=false;
+  M.mouth=std(0x3a0d10,.5);const mouth=mesh(new THREE.PlaneGeometry(.046,.011),M.mouth,head,0,-.03,.0745);mouth.rotation.x=.82;mouth.castShadow=false;M.mouth.polygonOffset=true;M.mouth.polygonOffsetFactor=-2;
   const hair=sph(.137,M.hair,head,0,.125,-.022);hair.scale.set(1,.92,1.02);
   const sway=[];
   if(c.style==='tail'){const t=grp(head,0,.15,-.14);sph(.045,M.accent,t);mesh(new THREE.ConeGeometry(.075,.5,10),M.hair,t,0,-.22,-.07).rotation.x=Math.PI+.3;sway.push({g:t,rx:0,k:1});}

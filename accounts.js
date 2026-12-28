@@ -295,11 +295,12 @@ async function api(req, res, url) {
     if (['/api/me', '/api/save', '/api/chpw', '/api/logoutall', '/api/newrec', '/api/delete'].includes(url)) {
       if (limited('api:' + ip, 120, 60e3)) return json(res, 429, { err: '요청이 너무 많아.' });
       const tk = readToken(m.token);
-      if (!tk) return json(res, 401, { err: '로그인이 풀렸어. 다시 로그인해 줘.', code: 'token' });
+      if (!tk) return json(res, 401, { err: '로그인이 풀렸어. 서버가 초기화됐거나 다른 기기에서 로그아웃했을 수 있어. 다시 로그인해 줘. (계정이 사라졌으면 같은 닉네임으로 다시 가입하면 이 기기에 남은 기록을 가져올게)', code: 'token' });
       const key = tk.key;
       return await locked('acct:' + key, async () => {
         const acc = await store.get('acct:' + key);
-        if (!acc || (acc.tv | 0) !== tk.tv) return json(res, 401, { err: '로그인이 풀렸어. 다시 로그인해 줘.', code: 'token' });
+        if (!acc) return json(res, 401, { err: '서버에 이 계정이 없어. 서버가 초기화됐을 수 있어. 같은 닉네임으로 다시 가입하면 이 기기에 남은 기록을 가져올게.', code: 'token', gone: true });
+        if ((acc.tv | 0) !== tk.tv) return json(res, 401, { err: '다른 기기에서 비밀번호를 바꾸거나 로그아웃해서 로그인이 풀렸어. 다시 로그인해 줘.', code: 'token' });
         if (url === '/api/me') return json(res, 200, { ok: true, ...pub(acc) });
         if (url === '/api/save') {
           if (int(m.v, 0, 1e9, -1) !== acc.v) return json(res, 409, { err: '다른 기기에서 먼저 저장했어.', code: 'conflict', ...pub(acc) });
